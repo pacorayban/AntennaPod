@@ -41,6 +41,7 @@ import de.danoeh.antennapod.event.FeedListUpdateEvent;
 import de.danoeh.antennapod.event.playback.PlaybackHistoryEvent;
 import de.danoeh.antennapod.event.QueueEvent;
 import de.danoeh.antennapod.event.FeedEvent;
+import de.danoeh.antennapod.event.BookmarksEvent;
 import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.model.download.DownloadResult;
@@ -49,6 +50,7 @@ import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.feed.FeedPreferences;
 import de.danoeh.antennapod.model.feed.SortOrder;
+import de.danoeh.antennapod.model.feed.Bookmark;
 import de.danoeh.antennapod.net.sync.serviceinterface.EpisodeAction;
 
 /**
@@ -789,6 +791,45 @@ public class DBWriter {
             adapter.close();
             EventBus.getDefault().post(new FeedItemEvent(Collections.singletonList(item), unreadStatusChanged));
         });
+    }
+
+    public static Future<?> setBookmark(final Bookmark bookmark) {
+        return runOnDbThread(() -> {
+            PodDBAdapter adapter = PodDBAdapter.getInstance();
+            adapter.open();
+            adapter.setBookmark(bookmark);
+            adapter.close();
+            EventBus.getDefault().post(new BookmarksEvent(bookmark.getFeedItemId()));
+            postFeedItemEvent(bookmark.getFeedItemId());
+        });
+    }
+
+    public static Future<?> setBookmarkText(final long bookmarkId, final long feedItemId, final String text) {
+        return runOnDbThread(() -> {
+            PodDBAdapter adapter = PodDBAdapter.getInstance();
+            adapter.open();
+            adapter.setBookmarkText(bookmarkId, text);
+            adapter.close();
+            EventBus.getDefault().post(new BookmarksEvent(feedItemId));
+        });
+    }
+
+    public static Future<?> deleteBookmark(final Bookmark bookmark) {
+        return runOnDbThread(() -> {
+            PodDBAdapter adapter = PodDBAdapter.getInstance();
+            adapter.open();
+            adapter.removeBookmark(bookmark.getId());
+            adapter.close();
+            EventBus.getDefault().post(new BookmarksEvent(bookmark.getFeedItemId()));
+            postFeedItemEvent(bookmark.getFeedItemId());
+        });
+    }
+
+    private static void postFeedItemEvent(long feedItemId) {
+        FeedItem item = DBReader.getFeedItem(feedItemId);
+        if (item != null) {
+            EventBus.getDefault().post(new FeedItemEvent(Collections.singletonList(item), false));
+        }
     }
 
     /**

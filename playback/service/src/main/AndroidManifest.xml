@@ -32,6 +32,10 @@
         </service>
 
         <receiver
+            android:name="de.danoeh.antennapod.playback.service.internal.BookmarkReplyReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name="de.danoeh.antennapod.playback.service.Media3MediaButtonReceiver"
             android:exported="true">
             <intent-filter>

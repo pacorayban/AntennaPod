@@ -820,6 +820,27 @@
     <string name="play_chapter">Play chapter</string>
     <string name="prev_chapter">Previous chapter</string>
     <string name="next_chapter">Next chapter</string>
+    <string name="add_bookmark">Add bookmark</string>
+    <string name="bookmark_at">Bookmark at %1$s</string>
+    <string name="bookmark_hint">Note (optional)</string>
+    <string name="bookmark_minus_10_seconds">−10 s</string>
+    <string name="bookmark_plus_10_seconds">+10 s</string>
+    <string name="bookmark_save">Save</string>
+    <string name="bookmark_saved">Bookmark saved</string>
+    <string name="bookmark_saved_at">Bookmark saved at %1$s</string>
+    <string name="bookmark_add_text">Add a note</string>
+    <string name="bookmark_no_text">No note</string>
+    <string name="bookmark_edit">Edit</string>
+    <string name="bookmark_actions">Bookmark actions</string>
+    <string name="bookmarks_label">Bookmarks</string>
+    <string name="has_bookmarks_label">Has bookmarks</string>
+    <string name="bookmarks_export">Export</string>
+    <string name="bookmarks_export_all">Export all</string>
+    <string name="bookmarks_empty">No bookmarks yet. Use the bookmark button in the player to save a moment of an episode.</string>
+    <plurals name="bookmarks_count">
+        <item quantity="one">%d bookmark</item>
+        <item quantity="other">%d bookmarks</item>
+    </plurals>
     <string name="shuffle_suggestions">Shuffle suggestions</string>
     <string name="add_preset">Add preset</string>
     <string name="download_started_talkback">Download started for %1$s</string>
@@ -965,6 +986,8 @@
     <string name="notification_channel_refreshing">Refreshing podcasts</string>
     <string name="notification_channel_refreshing_description">Shown while checking for new episodes.</string>
     <string name="notification_channel_playing">Currently playing</string>
+    <string name="notification_channel_bookmarks">Bookmarks</string>
+    <string name="notification_channel_bookmarks_description">Confirms a bookmark added from the playback notification and lets you add a note to it.</string>
     <string name="notification_channel_playing_description">Allows to control playback. This is the main notification you see while playing a podcast.</string>
     <string name="notification_channel_download_error">Download failed</string>
     <string name="notification_channel_download_error_description">Shown when download or feed update fails.</string>

@@ -39,6 +39,7 @@ import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.feed.FeedPreferences;
 import de.danoeh.antennapod.model.download.DownloadResult;
 import de.danoeh.antennapod.model.feed.SortOrder;
+import de.danoeh.antennapod.model.feed.Bookmark;
 import de.danoeh.antennapod.storage.database.mapper.FeedItemFilterQuery;
 import de.danoeh.antennapod.storage.database.mapper.FeedItemSortQuery;
 
@@ -55,7 +56,7 @@ public class PodDBAdapter {
 
     private static final String TAG = "PodDBAdapter";
     public static final String DATABASE_NAME = "Antennapod.db";
-    public static final int VERSION = 3110000;
+    public static final int VERSION = 3120000;
 
     /**
      * Maximum number of arguments for IN-operator.
@@ -128,6 +129,8 @@ public class PodDBAdapter {
     public static final String KEY_STATE = "state";
     public static final String KEY_PODCASTINDEX_TRANSCRIPT_URL = "podcastindex_transcript_url";
     public static final String KEY_PODCASTINDEX_TRANSCRIPT_TYPE = "podcastindex_transcript_type";
+    public static final String KEY_NOTE_TEXT = "note_text";
+    public static final String KEY_CREATION_DATE = "creation_date";
 
     // Table names
     public static final String TABLE_NAME_FEEDS = "Feeds";
@@ -138,6 +141,7 @@ public class PodDBAdapter {
     public static final String TABLE_NAME_QUEUE = "Queue";
     public static final String TABLE_NAME_SIMPLECHAPTERS = "SimpleChapters";
     public static final String TABLE_NAME_FAVORITES = "Favorites";
+    public static final String TABLE_NAME_BOOKMARKS = "Bookmarks";
 
     // SQL Statements for creating new tables
     private static final String TABLE_PRIMARY_KEY = KEY_ID
@@ -251,6 +255,14 @@ public class PodDBAdapter {
             + TABLE_NAME_FAVORITES + "(" + KEY_ID + " INTEGER PRIMARY KEY,"
             + KEY_FEEDITEM + " INTEGER," + KEY_FEED + " INTEGER)";
 
+    static final String CREATE_TABLE_BOOKMARKS = "CREATE TABLE "
+            + TABLE_NAME_BOOKMARKS + " (" + TABLE_PRIMARY_KEY + KEY_FEEDITEM + " INTEGER,"
+            + KEY_POSITION + " INTEGER," + KEY_CREATION_DATE + " INTEGER," + KEY_NOTE_TEXT + " TEXT)";
+
+    static final String CREATE_INDEX_BOOKMARKS_FEEDITEM = "CREATE INDEX "
+            + TABLE_NAME_BOOKMARKS + "_" + KEY_FEEDITEM + " ON " + TABLE_NAME_BOOKMARKS + " ("
+            + KEY_FEEDITEM + ")";
+
     /**
      * All the tables in the database
      */
@@ -261,7 +273,8 @@ public class PodDBAdapter {
             TABLE_NAME_DOWNLOAD_LOG,
             TABLE_NAME_QUEUE,
             TABLE_NAME_SIMPLECHAPTERS,
-            TABLE_NAME_FAVORITES
+            TABLE_NAME_FAVORITES,
+            TABLE_NAME_BOOKMARKS
     };
 
     public static final String SELECT_KEY_ITEM_ID = "item_id";
@@ -269,6 +282,7 @@ public class PodDBAdapter {
     public static final String SELECT_KEY_FEED_ID = "feed_id";
     public static final String SELECT_KEY_IS_FAVORITE = "is_favorite";
     public static final String SELECT_KEY_IS_IN_QUEUE = "is_in_queue";
+    public static final String SELECT_KEY_HAS_BOOKMARKS = "has_bookmarks";
 
     private static final String KEYS_FEED_ITEM_WITHOUT_DESCRIPTION =
             TABLE_NAME_FEED_ITEMS + "." + KEY_ID + " AS " + SELECT_KEY_ITEM_ID + ", "
@@ -290,7 +304,9 @@ public class PodDBAdapter {
             + TABLE_NAME_FEED_ITEMS + "." + KEY_ID + " IN (SELECT " + TABLE_NAME_FAVORITES + "." + KEY_FEEDITEM
             + " FROM " + TABLE_NAME_FAVORITES + ") AS " + SELECT_KEY_IS_FAVORITE + ", "
             + TABLE_NAME_FEED_ITEMS + "." + KEY_ID + " IN (SELECT " + TABLE_NAME_QUEUE + "." + KEY_FEEDITEM
-            + " FROM " + TABLE_NAME_QUEUE + ") AS " + SELECT_KEY_IS_IN_QUEUE;
+            + " FROM " + TABLE_NAME_QUEUE + ") AS " + SELECT_KEY_IS_IN_QUEUE + ", "
+            + TABLE_NAME_FEED_ITEMS + "." + KEY_ID + " IN (SELECT " + TABLE_NAME_BOOKMARKS + "." + KEY_FEEDITEM
+            + " FROM " + TABLE_NAME_BOOKMARKS + ") AS " + SELECT_KEY_HAS_BOOKMARKS;
 
     private static final String KEYS_FEED_MEDIA =
             TABLE_NAME_FEED_MEDIA + "." + KEY_ID + " AS " + SELECT_KEY_MEDIA_ID + ", "
@@ -889,6 +905,39 @@ public class PodDBAdapter {
                 + " WHERE " + KEY_FEEDITEM + " IN (" + getItemIds(items) + ")");
     }
 
+    public long setBookmark(Bookmark bookmark) {
+        ContentValues values = new ContentValues();
+        values.put(KEY_FEEDITEM, bookmark.getFeedItemId());
+        values.put(KEY_POSITION, bookmark.getPosition());
+        values.put(KEY_CREATION_DATE, bookmark.getCreationDate().getTime());
+        values.put(KEY_NOTE_TEXT, bookmark.getText());
+        if (bookmark.getId() == 0) {
+            bookmark.setId(db.insert(TABLE_NAME_BOOKMARKS, null, values));
+        } else {
+            db.update(TABLE_NAME_BOOKMARKS, values, KEY_ID + "=?", new String[]{String.valueOf(bookmark.getId())});
+        }
+        return bookmark.getId();
+    }
+
+    public void setBookmarkText(long bookmarkId, String text) {
+        ContentValues values = new ContentValues();
+        values.put(KEY_NOTE_TEXT, text);
+        db.update(TABLE_NAME_BOOKMARKS, values, KEY_ID + "=?", new String[]{String.valueOf(bookmarkId)});
+    }
+
+    public void removeBookmark(long bookmarkId) {
+        db.delete(TABLE_NAME_BOOKMARKS, KEY_ID + "=?", new String[]{String.valueOf(bookmarkId)});
+    }
+
+    public final Cursor getAllBookmarksCursor() {
+        return db.query(TABLE_NAME_BOOKMARKS, null, null, null, null, null, KEY_CREATION_DATE + " DESC");
+    }
+
+    public final Cursor getBookmarksOfFeedItemCursor(long feedItemId) {
+        return db.query(TABLE_NAME_BOOKMARKS, null, KEY_FEEDITEM + "=?",
+                new String[]{String.valueOf(feedItemId)}, null, null, KEY_POSITION + " ASC");
+    }
+
     public void setQueue(List<FeedItem> queue) {
         ContentValues values = new ContentValues();
         try {
@@ -940,6 +989,7 @@ public class PodDBAdapter {
             db.delete(TABLE_NAME_FEED_MEDIA, KEY_ID + " IN (" + mediaIds + ")", null);
             db.delete(TABLE_NAME_FEED_ITEMS, KEY_ID + " IN (" + itemIds + ")", null);
             db.delete(TABLE_NAME_FAVORITES, KEY_FEEDITEM + " IN (" + itemIds + ")", null);
+            db.delete(TABLE_NAME_BOOKMARKS, KEY_FEEDITEM + " IN (" + itemIds + ")", null);
             db.setTransactionSuccessful();
         } catch (SQLException e) {
             Log.e(TAG, Log.getStackTraceString(e));
@@ -1600,6 +1650,7 @@ public class PodDBAdapter {
             db.execSQL(CREATE_TABLE_QUEUE);
             db.execSQL(CREATE_TABLE_SIMPLECHAPTERS);
             db.execSQL(CREATE_TABLE_FAVORITES);
+            db.execSQL(CREATE_TABLE_BOOKMARKS);
 
             db.execSQL(CREATE_INDEX_FEEDITEMS_FEED);
             db.execSQL(CREATE_INDEX_FEEDITEMS_PUBDATE);
@@ -1607,6 +1658,7 @@ public class PodDBAdapter {
             db.execSQL(CREATE_INDEX_FEEDMEDIA_FEEDITEM);
             db.execSQL(CREATE_INDEX_QUEUE_FEEDITEM);
             db.execSQL(CREATE_INDEX_SIMPLECHAPTERS_FEEDITEM);
+            db.execSQL(CREATE_INDEX_BOOKMARKS_FEEDITEM);
         }
 
         @Override

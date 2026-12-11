@@ -78,6 +78,8 @@ public class MediaLibrarySessionCallback implements MediaLibraryService.MediaLib
             = new SessionCommand("disable_sleep_timer", Bundle.EMPTY);
     public static final SessionCommand SESSION_COMMAND_EXTEND_SLEEP_TIMER
             = new SessionCommand("extend_sleep_timer", Bundle.EMPTY);
+    protected static final SessionCommand SESSION_COMMAND_ADD_BOOKMARK
+            = new SessionCommand("add_bookmark", Bundle.EMPTY);
 
     private static final String EXTRA_VALUE = "value";
 
@@ -102,6 +104,13 @@ public class MediaLibrarySessionCallback implements MediaLibraryService.MediaLib
     }
 
     private final Context context;
+    private boolean bookmarkJustAdded = false;
+
+    @UnstableApi
+    public void setBookmarkJustAdded(MediaLibraryService.MediaLibrarySession session, boolean justAdded) {
+        bookmarkJustAdded = justAdded;
+        refreshNotification(session);
+    }
 
     public MediaLibrarySessionCallback(Context context) {
         this.context = context;
@@ -123,6 +132,7 @@ public class MediaLibrarySessionCallback implements MediaLibraryService.MediaLib
                 .add(SESSION_COMMAND_SET_SLEEP_TIMER)
                 .add(SESSION_COMMAND_DISABLE_SLEEP_TIMER)
                 .add(SESSION_COMMAND_EXTEND_SLEEP_TIMER)
+                .add(SESSION_COMMAND_ADD_BOOKMARK)
                 .build();
         Player.Commands.Builder playerCommands = new Player.Commands.Builder()
                 .addAllCommands();
@@ -183,6 +193,16 @@ public class MediaLibrarySessionCallback implements MediaLibraryService.MediaLib
                     .setSlots(CommandButton.SLOT_OVERFLOW)
                     .setSessionCommand(SESSION_COMMAND_SKIP_EPISODE)
                     .setDisplayName(context.getString(R.string.skip_episode_label))
+                    .build());
+        }
+
+        if (UserPreferences.showAddBookmarkOnFullNotification()) {
+            buttons.add(new CommandButton.Builder(CommandButton.ICON_UNDEFINED)
+                    .setSessionCommand(SESSION_COMMAND_ADD_BOOKMARK)
+                    .setCustomIconResId(bookmarkJustAdded
+                            ? R.drawable.ic_notification_bookmark_saved : R.drawable.ic_notification_bookmark_add)
+                    .setDisplayName(context.getString(bookmarkJustAdded
+                            ? R.string.bookmark_saved : R.string.add_bookmark))
                     .build());
         }
 

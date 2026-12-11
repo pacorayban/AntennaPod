@@ -122,6 +122,14 @@
                     app:srcCompat="@drawable/ic_star" />
 
                 <ImageView
+                    android:id="@+id/isBookmarked"
+                    android:layout_width="12sp"
+                    android:layout_height="12sp"
+                    android:contentDescription="@string/has_bookmarks_label"
+                    app:tint="?attr/colorOnSurfaceVariant"
+                    app:srcCompat="@drawable/ic_bookmark" />
+
+                <ImageView
                     android:id="@+id/ivInPlaylist"
                     android:layout_width="12sp"
                     android:layout_height="12sp"

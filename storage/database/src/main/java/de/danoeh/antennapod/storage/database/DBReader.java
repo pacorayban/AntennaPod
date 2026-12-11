@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 import de.danoeh.antennapod.model.feed.Chapter;
+import de.danoeh.antennapod.model.feed.Bookmark;
 import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedCounter;
 import de.danoeh.antennapod.model.feed.FeedItem;
@@ -26,6 +27,7 @@ import de.danoeh.antennapod.model.feed.SortOrder;
 import de.danoeh.antennapod.model.feed.SubscriptionsFilter;
 import de.danoeh.antennapod.model.download.DownloadResult;
 import de.danoeh.antennapod.storage.database.mapper.ChapterCursor;
+import de.danoeh.antennapod.storage.database.mapper.BookmarkCursor;
 import de.danoeh.antennapod.storage.database.mapper.DownloadResultCursor;
 import de.danoeh.antennapod.storage.database.mapper.FeedCursor;
 import de.danoeh.antennapod.storage.database.mapper.FeedItemCursor;
@@ -508,6 +510,36 @@ public final class DBReader {
                 chapters.add(cursor.getChapter());
             }
             return chapters;
+        } finally {
+            adapter.close();
+        }
+    }
+
+    @NonNull
+    public static synchronized List<Bookmark> getAllBookmarks() {
+        PodDBAdapter adapter = PodDBAdapter.getInstance();
+        adapter.open();
+        try (BookmarkCursor cursor = new BookmarkCursor(adapter.getAllBookmarksCursor())) {
+            List<Bookmark> bookmarks = new ArrayList<>(cursor.getCount());
+            while (cursor.moveToNext()) {
+                bookmarks.add(cursor.getBookmark());
+            }
+            return bookmarks;
+        } finally {
+            adapter.close();
+        }
+    }
+
+    @NonNull
+    public static synchronized List<Bookmark> getBookmarksOfFeedItem(final long feedItemId) {
+        PodDBAdapter adapter = PodDBAdapter.getInstance();
+        adapter.open();
+        try (BookmarkCursor cursor = new BookmarkCursor(adapter.getBookmarksOfFeedItemCursor(feedItemId))) {
+            List<Bookmark> bookmarks = new ArrayList<>(cursor.getCount());
+            while (cursor.moveToNext()) {
+                bookmarks.add(cursor.getBookmark());
+            }
+            return bookmarks;
         } finally {
             adapter.close();
         }

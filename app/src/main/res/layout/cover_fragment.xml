@@ -179,6 +179,17 @@
 
         </LinearLayout>
 
+        <ImageButton
+            android:id="@+id/addBookmarkButton"
+            android:layout_width="48dp"
+            android:layout_height="match_parent"
+            android:layout_marginHorizontal="8dp"
+            android:background="@drawable/grey_border"
+            android:contentDescription="@string/add_bookmark"
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            app:srcCompat="@drawable/ic_bookmark_add" />
+
     </LinearLayout>
 
 </LinearLayout>

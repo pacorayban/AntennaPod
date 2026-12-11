@@ -51,6 +51,7 @@ public class EpisodeItemViewHolder extends RecyclerView.ViewHolder {
     public final ImageView isInQueue;
     private final ImageView isVideo;
     public final ImageView isFavorite;
+    private final ImageView isBookmarked;
     private final ProgressBar progressBar;
     public final View secondaryActionButton;
     public final ImageView secondaryActionIcon;
@@ -79,6 +80,7 @@ public class EpisodeItemViewHolder extends RecyclerView.ViewHolder {
         isVideo = itemView.findViewById(R.id.ivIsVideo);
         isInbox = itemView.findViewById(R.id.statusInbox);
         isFavorite = itemView.findViewById(R.id.isFavorite);
+        isBookmarked = itemView.findViewById(R.id.isBookmarked);
         size = itemView.findViewById(R.id.size);
         separatorIcons = itemView.findViewById(R.id.separatorIcons);
         secondaryActionProgress = itemView.findViewById(R.id.secondaryActionProgress);
@@ -102,6 +104,7 @@ public class EpisodeItemViewHolder extends RecyclerView.ViewHolder {
         pubDate.setContentDescription(DateFormatter.formatForAccessibility(item.getPubDate()));
         isInbox.setVisibility(item.isNew() ? View.VISIBLE : View.GONE);
         isFavorite.setVisibility(item.isTagged(FeedItem.TAG_FAVORITE) ? View.VISIBLE : View.GONE);
+        isBookmarked.setVisibility(item.isTagged(FeedItem.TAG_BOOKMARKED) ? View.VISIBLE : View.GONE);
         isInQueue.setVisibility(item.isTagged(FeedItem.TAG_QUEUE) ? View.VISIBLE : View.GONE);
 
         ItemActionButton actionButton = ItemActionButton.forItem(item);
@@ -199,6 +202,7 @@ public class EpisodeItemViewHolder extends RecyclerView.ViewHolder {
         isInbox.setVisibility(View.VISIBLE);
         isVideo.setVisibility(View.GONE);
         isFavorite.setVisibility(View.GONE);
+        isBookmarked.setVisibility(View.GONE);
         isInQueue.setVisibility(View.GONE);
         title.setText("███████");
         pubDate.setText("████");
@@ -263,6 +267,7 @@ public class EpisodeItemViewHolder extends RecyclerView.ViewHolder {
                 || isInQueue.getVisibility() == View.VISIBLE
                 || isVideo.getVisibility() == View.VISIBLE
                 || isFavorite.getVisibility() == View.VISIBLE
+                || isBookmarked.getVisibility() == View.VISIBLE
                 || isInbox.getVisibility() == View.VISIBLE;
         separatorIcons.setVisibility(hasIcons ? View.VISIBLE : View.GONE);
     }

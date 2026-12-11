@@ -18,6 +18,7 @@ public class NotificationUtils {
     public static final String CHANNEL_ID_DOWNLOAD_ERROR = "error";
     public static final String CHANNEL_ID_SYNC_ERROR = "sync_error";
     public static final String CHANNEL_ID_EPISODE_NOTIFICATIONS = "episode_notifications";
+    public static final String CHANNEL_ID_BOOKMARKS = "bookmarks";
 
     public static final String GROUP_ID_ERRORS = "group_errors";
     public static final String GROUP_ID_NEWS = "group_news";
@@ -38,7 +39,8 @@ public class NotificationUtils {
                 createChannelPlaying(context),
                 createChannelError(context),
                 createChannelSyncError(context),
-                createChannelEpisodeNotification(context));
+                createChannelEpisodeNotification(context),
+                createChannelBookmarks(context));
         mNotificationManager.createNotificationChannelsCompat(channels);
     }
 
@@ -56,6 +58,15 @@ public class NotificationUtils {
                         CHANNEL_ID_REFRESHING, NotificationManagerCompat.IMPORTANCE_LOW)
                 .setName(c.getString(R.string.notification_channel_refreshing))
                 .setDescription(c.getString(R.string.notification_channel_refreshing_description))
+                .setShowBadge(false)
+                .build();
+    }
+
+    private static NotificationChannelCompat createChannelBookmarks(final Context c) {
+        return new NotificationChannelCompat.Builder(
+                        CHANNEL_ID_BOOKMARKS, NotificationManagerCompat.IMPORTANCE_LOW)
+                .setName(c.getString(R.string.notification_channel_bookmarks))
+                .setDescription(c.getString(R.string.notification_channel_bookmarks_description))
                 .setShowBadge(false)
                 .build();
     }

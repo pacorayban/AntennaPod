@@ -56,6 +56,7 @@ import de.danoeh.antennapod.ui.screen.feed.preferences.SkipPreferenceDialog;
 import de.danoeh.antennapod.event.FeedItemEvent;
 import de.danoeh.antennapod.event.PlayerErrorEvent;
 import de.danoeh.antennapod.event.PlayerStatusEvent;
+import de.danoeh.antennapod.event.BookmarksEvent;
 import de.danoeh.antennapod.event.playback.BufferUpdateEvent;
 import de.danoeh.antennapod.event.playback.PlaybackPositionEvent;
 import de.danoeh.antennapod.event.playback.PlaybackServiceEvent;
@@ -65,6 +66,7 @@ import de.danoeh.antennapod.ui.episodeslist.FeedItemMenuHandler;
 import de.danoeh.antennapod.model.feed.Chapter;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedMedia;
+import de.danoeh.antennapod.model.feed.Bookmark;
 import de.danoeh.antennapod.playback.cast.CastEnabledActivity;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import io.reactivex.rxjava3.core.Completable;
@@ -100,7 +102,9 @@ public class AudioPlayerFragment extends Fragment implements
     private TextView txtvSeek;
 
     private FeedMedia currentMedia;
+    private List<Bookmark> currentBookmarks;
     private Disposable disposable;
+    private Disposable bookmarksDisposable;
     private boolean showTimeLeft;
     private boolean seekedToChapterStart = false;
     private int currentChapterIndex = -1;
@@ -182,6 +186,43 @@ public class AudioPlayerFragment extends Fragment implements
         }
 
         sbPosition.setDividerPos(dividerPos);
+    }
+
+    private void loadBookmarks() {
+        if (bookmarksDisposable != null) {
+            bookmarksDisposable.dispose();
+        }
+        if (currentMedia == null) {
+            return;
+        }
+        long itemId = currentMedia.getItemId();
+        bookmarksDisposable = Maybe.fromCallable(() -> DBReader.getBookmarksOfFeedItem(itemId))
+                .subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(bookmarks -> {
+                    currentBookmarks = bookmarks;
+                    setBookmarkMarkers();
+                }, error -> Log.e(TAG, Log.getStackTraceString(error)));
+    }
+
+    private void setBookmarkMarkers() {
+        if (currentMedia == null || currentBookmarks == null || currentBookmarks.isEmpty()
+                || currentMedia.getDuration() <= 0) {
+            sbPosition.setBookmarkPos(null);
+            return;
+        }
+        float[] bookmarkPos = new float[currentBookmarks.size()];
+        for (int i = 0; i < currentBookmarks.size(); i++) {
+            bookmarkPos[i] = currentBookmarks.get(i).getPosition() / (float) currentMedia.getDuration();
+        }
+        sbPosition.setBookmarkPos(bookmarkPos);
+    }
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onBookmarksEvent(BookmarksEvent event) {
+        if (currentMedia != null && currentMedia.getItemId() == event.feedItemId) {
+            loadBookmarks();
+        }
     }
 
     private void setupControlButtons() {
@@ -287,7 +328,11 @@ public class AudioPlayerFragment extends Fragment implements
         .subscribeOn(Schedulers.computation())
         .observeOn(AndroidSchedulers.mainThread())
         .subscribe(media -> {
+            if (currentMedia == null || currentMedia.getId() != media.getId()) {
+                currentBookmarks = null;
+            }
             currentMedia = media;
+            loadBookmarks();
             updateUi();
             if (media.getChapters() == null) {
                 loadChapters(media);
@@ -309,6 +354,7 @@ public class AudioPlayerFragment extends Fragment implements
         updatePosition(new PlaybackPositionEvent(currentMedia.getPosition(), currentMedia.getDuration()));
         updatePlaybackSpeedButton(new SpeedChangedEvent(PlaybackSpeedUtils.getCurrentPlaybackSpeed(currentMedia)));
         setChapterDividers();
+        setBookmarkMarkers();
         setupOptionsMenu();
         boolean isPlaying = PlaybackServiceInterface.isPlaying
                 && PlaybackPreferences.getCurrentPlayerStatus() == PlaybackPreferences.PLAYER_STATUS_PLAYING;
@@ -347,6 +393,9 @@ public class AudioPlayerFragment extends Fragment implements
         EventBus.getDefault().unregister(this);
         if (disposable != null) {
             disposable.dispose();
+        }
+        if (bookmarksDisposable != null) {
+            bookmarksDisposable.dispose();
         }
     }
 

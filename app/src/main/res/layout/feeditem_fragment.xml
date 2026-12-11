@@ -175,6 +175,22 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/bookmarksButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="8dp"
+            android:background="?attr/selectableItemBackground"
+            android:drawablePadding="8dp"
+            android:gravity="center_vertical"
+            android:textColor="?attr/colorAccent"
+            android:visibility="gone"
+            app:drawableStartCompat="@drawable/ic_bookmark"
+            tools:text="3 bookmarks"
+            tools:visibility="visible" />
+
+        <TextView
             android:id="@+id/nonSubscribedWarningLabel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

@@ -11,6 +11,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import de.danoeh.antennapod.model.feed.FeedItemFilter;
 import de.danoeh.antennapod.model.feed.SortOrder;
+import de.danoeh.antennapod.model.feed.Bookmark;
 import de.danoeh.antennapod.net.download.serviceinterface.AutoDownloadManager;
 import de.danoeh.antennapod.net.download.serviceinterface.AutoDownloadManagerStub;
 import de.danoeh.antennapod.net.download.serviceinterface.DownloadServiceInterface;
@@ -205,6 +206,64 @@ public class DbWriterTest {
         assertFalse(media.isDownloaded());
         assertNull(media.getLocalFileUrl());
         Awaitility.await().timeout(2, TimeUnit.SECONDS).until(() -> DBReader.getQueue().isEmpty());
+    }
+
+    @Test
+    public void testBookmarks() throws Exception {
+        Feed feed = new Feed("url", null, "title");
+        feed.setItems(new ArrayList<>());
+        FeedItem item = new FeedItem(0, "Item", "Item", "url", new Date(), FeedItem.PLAYED, feed);
+        feed.getItems().add(item);
+        FeedItem otherItem = new FeedItem(0, "Other", "Other", "url", new Date(), FeedItem.PLAYED, feed);
+        feed.getItems().add(otherItem);
+        PodDBAdapter adapter = PodDBAdapter.getInstance();
+        adapter.open();
+        adapter.setCompleteFeed(feed);
+        adapter.close();
+
+        Bookmark late = new Bookmark(item.getId(), 90000);
+        Bookmark early = new Bookmark(item.getId(), 30000);
+        early.setText("Quote");
+        DBWriter.setBookmark(late).get(TIMEOUT, TimeUnit.SECONDS);
+        DBWriter.setBookmark(early).get(TIMEOUT, TimeUnit.SECONDS);
+        DBWriter.setBookmark(new Bookmark(otherItem.getId(), 1000)).get(TIMEOUT, TimeUnit.SECONDS);
+
+        List<Bookmark> bookmarks = DBReader.getBookmarksOfFeedItem(item.getId());
+        assertEquals(2, bookmarks.size());
+        assertEquals(early.getId(), bookmarks.get(0).getId());
+        assertEquals(30000, bookmarks.get(0).getPosition());
+        assertEquals("Quote", bookmarks.get(0).getText());
+        assertEquals(early.getCreationDate(), bookmarks.get(0).getCreationDate());
+        assertNull(bookmarks.get(1).getText());
+        assertFalse(bookmarks.get(1).hasText());
+
+        late.setText("Added later");
+        late.setPosition(80000);
+        DBWriter.setBookmark(late).get(TIMEOUT, TimeUnit.SECONDS);
+        bookmarks = DBReader.getBookmarksOfFeedItem(item.getId());
+        assertEquals(2, bookmarks.size());
+        assertEquals("Added later", bookmarks.get(1).getText());
+        assertEquals(80000, bookmarks.get(1).getPosition());
+
+        DBWriter.setBookmarkText(late.getId(), item.getId(), "From notification").get(TIMEOUT, TimeUnit.SECONDS);
+        bookmarks = DBReader.getBookmarksOfFeedItem(item.getId());
+        assertEquals("From notification", bookmarks.get(1).getText());
+        assertEquals(80000, bookmarks.get(1).getPosition());
+
+        DBWriter.deleteBookmark(early).get(TIMEOUT, TimeUnit.SECONDS);
+        bookmarks = DBReader.getBookmarksOfFeedItem(item.getId());
+        assertEquals(1, bookmarks.size());
+        assertEquals(late.getId(), bookmarks.get(0).getId());
+        assertEquals(1, DBReader.getBookmarksOfFeedItem(otherItem.getId()).size());
+        assertTrue(DBReader.getFeedItem(item.getId()).isTagged(FeedItem.TAG_BOOKMARKED));
+
+        DBWriter.deleteBookmark(late).get(TIMEOUT, TimeUnit.SECONDS);
+        assertFalse(DBReader.getFeedItem(item.getId()).isTagged(FeedItem.TAG_BOOKMARKED));
+        assertTrue(DBReader.getFeedItem(otherItem.getId()).isTagged(FeedItem.TAG_BOOKMARKED));
+
+        DBWriter.deleteFeed(context, feed.getId()).get(TIMEOUT, TimeUnit.SECONDS);
+        assertTrue(DBReader.getBookmarksOfFeedItem(item.getId()).isEmpty());
+        assertTrue(DBReader.getBookmarksOfFeedItem(otherItem.getId()).isEmpty());
     }
 
     @Test

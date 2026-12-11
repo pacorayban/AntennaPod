@@ -64,7 +64,10 @@ import de.danoeh.antennapod.event.playback.PlaybackPositionEvent;
 import de.danoeh.antennapod.model.feed.Chapter;
 import de.danoeh.antennapod.model.feed.EmbeddedChapterImage;
 import de.danoeh.antennapod.model.feed.FeedMedia;
+import de.danoeh.antennapod.model.feed.Bookmark;
+import de.danoeh.antennapod.storage.database.DBWriter;
 import de.danoeh.antennapod.ui.episodes.ImageResourceUtils;
+import de.danoeh.antennapod.ui.screen.playback.BookmarkDialog;
 import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.core.Maybe;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
@@ -88,7 +91,9 @@ public class CoverFragment extends Fragment {
     private static final String TAG = "CoverFragment";
     private CoverFragmentBinding viewBinding;
     private Disposable disposable;
+    private Disposable bookmarkDisposable;
     private int displayedChapterIndex = -1;
+    private int lastPosition = -1;
     private FeedMedia media;
     private MediaController mediaController;
     private ListenableFuture<MediaController> controllerFuture;
@@ -112,6 +117,8 @@ public class CoverFragment extends Fragment {
         viewBinding.butNextChapter.setColorFilter(colorFilter);
         viewBinding.butPrevChapter.setColorFilter(colorFilter);
         viewBinding.descriptionIcon.setColorFilter(colorFilter);
+        viewBinding.addBookmarkButton.setColorFilter(colorFilter);
+        viewBinding.addBookmarkButton.setOnClickListener(v -> addBookmark());
         viewBinding.chapterButton.setOnClickListener(v ->
                 new ChaptersFragment().show(getChildFragmentManager(), ChaptersFragment.TAG));
         viewBinding.butPrevChapter.setOnClickListener(v -> seekToPrevChapter());
@@ -139,6 +146,9 @@ public class CoverFragment extends Fragment {
         }).subscribeOn(Schedulers.computation())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(media -> {
+                    if (this.media == null || this.media.getId() != media.getId()) {
+                        lastPosition = -1;
+                    }
                     this.media = media;
                     displayMediaInfo(media);
                     if (media.getChapters() == null) {
@@ -197,6 +207,27 @@ public class CoverFragment extends Fragment {
         displayedChapterIndex = -1;
         refreshChapterData(Chapter.getAfterPosition(media.getChapters(), media.getPosition()));
         updateChapterControlVisibility();
+    }
+
+    private void addBookmark() {
+        if (media == null || media.getItem() == null) {
+            return;
+        }
+        int position = lastPosition >= 0 ? lastPosition : media.getPosition();
+        Bookmark bookmark = new Bookmark(media.getItemId(), position);
+        if (bookmarkDisposable != null) {
+            bookmarkDisposable.dispose();
+        }
+        bookmarkDisposable = Completable.fromFuture(DBWriter.setBookmark(bookmark))
+                .subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(() -> {
+                    if (getChildFragmentManager().isStateSaved()) {
+                        EventBus.getDefault().post(new MessageEvent(getString(R.string.bookmark_saved)));
+                    } else {
+                        BookmarkDialog.newInstance(bookmark).show(getChildFragmentManager(), BookmarkDialog.TAG);
+                    }
+                }, error -> Log.e(TAG, Log.getStackTraceString(error)));
     }
 
     private void openFeed(Feed feed) {
@@ -418,6 +449,9 @@ public class CoverFragment extends Fragment {
         if (disposable != null) {
             disposable.dispose();
         }
+        if (bookmarkDisposable != null) {
+            bookmarkDisposable.dispose();
+        }
         viewBinding = null;
     }
 
@@ -431,6 +465,7 @@ public class CoverFragment extends Fragment {
         if (media == null) {
             return;
         }
+        lastPosition = event.getPosition();
         int newChapterIndex = Chapter.getAfterPosition(media.getChapters(), event.getPosition());
         if (newChapterIndex != displayedChapterIndex) {
             refreshChapterData(newChapterIndex);

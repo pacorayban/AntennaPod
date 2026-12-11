@@ -3,6 +3,8 @@ package de.danoeh.antennapod.playback.service;
 import android.content.Intent;
 import android.media.audiofx.LoudnessEnhancer;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.webkit.URLUtil;
@@ -45,6 +47,7 @@ import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.feed.FeedPreferences;
+import de.danoeh.antennapod.model.feed.Bookmark;
 import de.danoeh.antennapod.model.feed.VolumeAdaptionSetting;
 import de.danoeh.antennapod.net.common.NetworkUtils;
 import de.danoeh.antennapod.net.sync.serviceinterface.SynchronizationQueue;
@@ -56,6 +59,7 @@ import de.danoeh.antennapod.playback.service.internal.ExoPlayerUtils;
 import de.danoeh.antennapod.playback.service.internal.MediaLibrarySessionCallback;
 import de.danoeh.antennapod.playback.service.internal.PlayableUtils;
 import de.danoeh.antennapod.playback.service.internal.SkipUtils;
+import de.danoeh.antennapod.playback.service.internal.BookmarkNotification;
 import de.danoeh.antennapod.playback.service.internal.SleepTimer;
 import de.danoeh.antennapod.playback.service.internal.ClockSleepTimer;
 import de.danoeh.antennapod.playback.service.internal.EpisodeSleepTimer;
@@ -315,6 +319,38 @@ public class Media3PlaybackService extends MediaLibraryService {
         }
     }
 
+    private long lastBookmarkTime = 0;
+    private long lastBookmarkItemId = 0;
+
+    @OptIn(markerClass = UnstableApi.class)
+    private void addBookmark() {
+        if (currentPlayable == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (lastBookmarkItemId == currentPlayable.getItemId() && now - lastBookmarkTime < 2000) {
+            return;
+        }
+        lastBookmarkTime = now;
+        lastBookmarkItemId = currentPlayable.getItemId();
+        Bookmark bookmark = new Bookmark(currentPlayable.getItemId(), (int) player.getCurrentPosition());
+        String episodeTitle = currentPlayable.getEpisodeTitle();
+        Completable.fromFuture(DBWriter.setBookmark(bookmark))
+                .subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(() -> {
+                    BookmarkNotification.show(this, bookmark, episodeTitle);
+                    if (mediaSession != null) {
+                        sessionCallback.setBookmarkJustAdded(mediaSession, true);
+                        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                            if (mediaSession != null) {
+                                sessionCallback.setBookmarkJustAdded(mediaSession, false);
+                            }
+                        }, 2000);
+                    }
+                }, error -> Log.e(TAG, Log.getStackTraceString(error)));
+    }
+
     MediaLibrarySessionCallback sessionCallback = new MediaLibrarySessionCallback(this) {
         @Override
         @NonNull
@@ -342,6 +378,9 @@ public class Media3PlaybackService extends MediaLibraryService {
                 return Futures.immediateFuture(new SessionResult(SessionResult.RESULT_SUCCESS));
             } else if (customCommand.customAction.equals(SESSION_COMMAND_EXTEND_SLEEP_TIMER.customAction)) {
                 extendSleepTimer(MediaLibrarySessionCallback.getLong(args, 0));
+                return Futures.immediateFuture(new SessionResult(SessionResult.RESULT_SUCCESS));
+            } else if (customCommand.customAction.equals(SESSION_COMMAND_ADD_BOOKMARK.customAction)) {
+                addBookmark();
                 return Futures.immediateFuture(new SessionResult(SessionResult.RESULT_SUCCESS));
             }
             return super.onCustomCommand(session, controller, customCommand, args);

@@ -19,9 +19,12 @@ public class ChapterSeekBar extends androidx.appcompat.widget.AppCompatSeekBar {
     private float progressPrimary;
     private float progressSecondary;
     private float[] dividerPos;
+    private float[] bookmarkPos;
     private boolean isHighlighted = false;
     private final Paint paintBackground = new Paint();
     private final Paint paintProgressPrimary = new Paint();
+    private final Paint paintBookmark = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint paintBookmarkBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     public ChapterSeekBar(Context context) {
         super(context);
@@ -46,6 +49,13 @@ public class ChapterSeekBar extends androidx.appcompat.widget.AppCompatSeekBar {
         paintBackground.setColor(ThemeUtils.getColorFromAttr(getContext(), R.attr.colorSurfaceVariant));
         paintBackground.setAlpha(128);
         paintProgressPrimary.setColor(ThemeUtils.getColorFromAttr(getContext(), R.attr.colorPrimary));
+        paintBookmark.setColor(ThemeUtils.getColorFromAttr(getContext(), R.attr.colorOnSurface));
+        paintBookmarkBorder.setColor(ThemeUtils.getColorFromAttr(getContext(), R.attr.colorSurface));
+    }
+
+    public void setBookmarkPos(final float[] bookmarkPos) {
+        this.bookmarkPos = bookmarkPos;
+        invalidate();
     }
 
     /**
@@ -89,6 +99,7 @@ public class ChapterSeekBar extends androidx.appcompat.widget.AppCompatSeekBar {
         } else {
             drawProgressChapters(canvas);
         }
+        drawBookmarks(canvas);
         drawThumb(canvas);
     }
 
@@ -135,6 +146,20 @@ public class ChapterSeekBar extends androidx.appcompat.widget.AppCompatSeekBar {
             } else {
                 canvas.drawRect(leftCurr, top, progressPrimary, bottom, paintProgressPrimary);
             }
+        }
+        canvas.restoreToCount(saveCount);
+    }
+
+    private void drawBookmarks(Canvas canvas) {
+        if (bookmarkPos == null) {
+            return;
+        }
+        final int saveCount = canvas.save();
+        canvas.translate(getPaddingLeft(), getPaddingTop());
+        for (float pos : bookmarkPos) {
+            float x = Math.max(0, Math.min(1, pos)) * width;
+            canvas.drawCircle(x, center, density * 4.5f, paintBookmarkBorder);
+            canvas.drawCircle(x, center, density * 3.5f, paintBookmark);
         }
         canvas.restoreToCount(saveCount);
     }

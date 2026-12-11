@@ -40,6 +40,7 @@ import de.danoeh.antennapod.event.FeedItemEvent;
 import de.danoeh.antennapod.event.FeedListUpdateEvent;
 import de.danoeh.antennapod.event.MessageEvent;
 import de.danoeh.antennapod.event.PlayerStatusEvent;
+import de.danoeh.antennapod.event.BookmarksEvent;
 import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedMedia;
@@ -58,6 +59,7 @@ import de.danoeh.antennapod.ui.common.ImagePlaceholder;
 import de.danoeh.antennapod.ui.common.ThemeUtils;
 import de.danoeh.antennapod.ui.episodes.ImageResourceUtils;
 import de.danoeh.antennapod.ui.screen.feed.FeedItemlistFragment;
+import de.danoeh.antennapod.ui.screen.bookmarks.BookmarksDialog;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Maybe;
 import io.reactivex.rxjava3.disposables.Disposable;
@@ -95,6 +97,7 @@ public class ItemFragment extends Fragment {
     private long itemId;
     private FeedItem item;
     private String webviewData;
+    private int bookmarksCount = 0;
 
     private ItemActionButton actionButton1;
     private ItemActionButton actionButton2;
@@ -134,6 +137,8 @@ public class ItemFragment extends Fragment {
         });
         registerForContextMenu(viewBinding.webvDescription);
         viewBinding.imgvCover.setOnClickListener(v -> openPodcast());
+        viewBinding.bookmarksButton.setOnClickListener(v -> BookmarksDialog.newInstance(itemId)
+                .show(getChildFragmentManager(), BookmarksDialog.TAG));
         viewBinding.butAction1.setOnClickListener(v -> {
             if (actionButton1 instanceof StreamActionButton && !UserPreferences.isStreamOverDownload()
                     && UsageStatistics.hasSignificantBiasTo(UsageStatistics.ACTION_STREAM)) {
@@ -253,6 +258,9 @@ public class ItemFragment extends Fragment {
             viewBinding.txtvPublished.setText(pubDateStr);
             viewBinding.txtvPublished.setContentDescription(DateFormatter.formatForAccessibility(item.getPubDate()));
         }
+        viewBinding.bookmarksButton.setVisibility(bookmarksCount > 0 ? View.VISIBLE : View.GONE);
+        viewBinding.bookmarksButton.setText(getResources().getQuantityString(
+                R.plurals.bookmarks_count, bookmarksCount, bookmarksCount));
         if (item.getFeed().getState() == Feed.STATE_NOT_SUBSCRIBED) {
             viewBinding.nonSubscribedWarningLabel.setVisibility(View.VISIBLE);
             viewBinding.nonSubscribedWarningLabel.setOnClickListener(v -> openPodcast());
@@ -384,6 +392,13 @@ public class ItemFragment extends Fragment {
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onBookmarksEvent(BookmarksEvent event) {
+        if (event.feedItemId == itemId) {
+            load();
+        }
+    }
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
     public void onPlayerStatusChanged(PlayerStatusEvent event) {
         updateButtons();
     }
@@ -417,6 +432,7 @@ public class ItemFragment extends Fragment {
             DBReader.loadDescriptionOfFeedItem(feedItem);
             ShownotesCleaner t = new ShownotesCleaner(context, feedItem.getDescription(), duration);
             webviewData = t.processShownotes();
+            bookmarksCount = DBReader.getBookmarksOfFeedItem(itemId).size();
         }
         return feedItem;
     }
